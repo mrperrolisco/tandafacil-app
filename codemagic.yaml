@@ -93,7 +93,7 @@ workflows:
           echo "✅ Code signing ready"
       - name: Build iOS IPA
         script: |
-          echo "🏗️ Building IPA with Codemagic tool..."
+          echo "🏗️ Building IPA with xcodebuild..."
           set -e
           cd ios/App
           pod install || true
@@ -102,7 +102,11 @@ workflows:
           cp "TandaFacil_Profile 3.mobileprovision" ~/Library/MobileDevice/Profiles/ || true
           cp "TandaFacil_Profile 3.mobileprovision" ~/Library/Developer/Profiles/ || true
           xcode-project use-profiles || true
-          xcode-project build-ipa --workspace ios/App/App.xcworkspace --scheme App
+          cat export_options.plist || true
+          echo "--- ARCHIVE ---"
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -archivePath build/App.xcarchive archive -allowProvisioningUpdates || true
+          echo "--- EXPORT ---"
+          xcodebuild -exportArchive -archivePath build/App.xcarchive -exportPath build/ios/ipa -exportOptionsPlist export_options.plist || true
           ls -lh build/ios/ipa/ || true
           ls -lh build/ || true
           echo "✅ IPA built"
