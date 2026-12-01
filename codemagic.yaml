@@ -42,9 +42,9 @@ workflows:
           set -e
           echo "Preparing web assets..."
           mkdir -p www
-          if [ -f "index-v8.html" ]; then
-            cp index-v8.html www/index.html
-            cp index-v8.html index.html
+          if [ -f "index-v9.html" ]; then
+            cp index-v9.html www/index.html
+            cp index-v9.html index.html
           else
             cp index.html www/index.html
           fi
