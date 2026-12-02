@@ -63,7 +63,8 @@ workflows:
           echo "🔧 Fixing deployment target to 15.0..."
           sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 13.0/IPHONEOS_DEPLOYMENT_TARGET = 15.0/g' ios/App/App.xcodeproj/project.pbxproj || true
           sed -i '' "s/platform :ios, '13.0'/platform :ios, '15.0'/g" ios/App/Podfile || true
-          grep -r "IPHONEOS_DEPLOYMENT_TARGET" ios/App/App.xcodeproj/project.pbxproj || true
+          sed -i '' "s/platform :ios, \"13.0\"/platform :ios, \"15.0\"/g" ios/App/Podfile || true
+          cat ios/App/Podfile || true
           echo "✅ Deployment target fixed to 15.0"
       - name: Bump build number higher than 192
         script: |
@@ -72,7 +73,6 @@ workflows:
           echo "New build number: $NEW_VERSION"
           sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*/CURRENT_PROJECT_VERSION = $NEW_VERSION/g" ios/App/App.xcodeproj/project.pbxproj || true
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $NEW_VERSION" ios/App/App/Info.plist || true
-          grep -r "CURRENT_PROJECT_VERSION" ios/App/App.xcodeproj/project.pbxproj || true
           echo "✅ Build number bumped to $NEW_VERSION"
       - name: Generate App Icon from custom icon
         script: |
@@ -84,17 +84,14 @@ workflows:
           npm install -D @capacitor/assets || true
           npx @capacitor/assets generate --ios
           echo "✅ App Icon generated"
-          ls -lh ios/App/App/Assets.xcassets/AppIcon.appiconset/ || true
       - name: Set up code signing
         script: |
           echo "🔐 Setting up code signing..."
           keychain initialize
-          ls -lh *.mobileprovision || true
           mkdir -p ~/Library/MobileDevice/Profiles
           mkdir -p ~/Library/Developer/Profiles
           cp "TandaFacil_Profile 3.mobileprovision" ~/Library/MobileDevice/Profiles/ || true
           cp "TandaFacil_Profile 3.mobileprovision" ~/Library/Developer/Profiles/ || true
-          ls -lh ~/Library/MobileDevice/Profiles/ || true
           keychain add-certificates || true
           xcode-project use-profiles
           echo "✅ Code signing ready"
@@ -105,13 +102,36 @@ workflows:
           cd ios/App
           pod install || true
           cd ../..
+          echo "🔧 Fixing Pods deployment target AFTER pod install..."
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 13.0/IPHONEOS_DEPLOYMENT_TARGET = 15.0/g' ios/App/App.xcodeproj/project.pbxproj || true
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 13.0/IPHONEOS_DEPLOYMENT_TARGET = 15.0/g' ios/App/Pods/Pods.xcodeproj/project.pbxproj || true
+          grep -r "IPHONEOS_DEPLOYMENT_TARGET" ios/App/Pods/Pods.xcodeproj/project.pbxproj | head -5 || true
           echo "🔐 Re-applying profiles after pod install..."
           cp "TandaFacil_Profile 3.mobileprovision" ~/Library/MobileDevice/Profiles/ || true
           cp "TandaFacil_Profile 3.mobileprovision" ~/Library/Developer/Profiles/ || true
           xcode-project use-profiles || true
-          cat export_options.plist || true
+          echo "📝 Creating export_options.plist..."
+          cat > export_options.plist <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>6VQD37FLSQ</string>
+            <key>uploadBitcode</key><false/>
+            <key>uploadSymbols</key><true/>
+            <key>compileBitcode</key><false/>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>com.tandafacil.app</key><string>TandaFacil Profile</string>
+            </dict>
+          </dict>
+          </plist>
+          EOF
+          cat export_options.plist
           echo "--- ARCHIVE ---"
-          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -archivePath build/App.xcarchive archive -allowProvisioningUpdates || true
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -archivePath build/App.xcarchive archive IPHONEOS_DEPLOYMENT_TARGET=15.0 -allowProvisioningUpdates || true
           echo "--- EXPORT ---"
           xcodebuild -exportArchive -archivePath build/App.xcarchive -exportPath build/ios/ipa -exportOptionsPlist export_options.plist || true
           ls -lh build/ios/ipa/ || true
