@@ -58,6 +58,13 @@ workflows:
           npx cap add ios || echo "iOS already exists"
           npx cap sync ios
           echo "✅ iOS synced"
+      - name: Fix iOS deployment target to 15.0
+        script: |
+          echo "🔧 Fixing deployment target to 15.0..."
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 13.0/IPHONEOS_DEPLOYMENT_TARGET = 15.0/g' ios/App/App.xcodeproj/project.pbxproj || true
+          sed -i '' "s/platform :ios, '13.0'/platform :ios, '15.0'/g" ios/App/Podfile || true
+          grep -r "IPHONEOS_DEPLOYMENT_TARGET" ios/App/App.xcodeproj/project.pbxproj || true
+          echo "✅ Deployment target fixed to 15.0"
       - name: Bump build number higher than 192
         script: |
           echo "🔢 Bumping build number..."
